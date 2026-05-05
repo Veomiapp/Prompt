@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>PROMPT · teleprompter inteligente</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,600;9..144,800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0908;
+    --ink: #f4f1eb;
+    --dim: #6b6660;
+    --hot: #e63946;
+    --gold: #d4a373;
+    --read: rgba(244, 241, 235, 0.25);
+    --next: rgba(244, 241, 235, 0.95);
+    --pending: rgba(244, 241, 235, 0.55);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Fraunces', Georgia, serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* ========== PANTALLA INICIO ========== */
+  #setup {
+    position: fixed;
+    inset: 0;
+    padding: env(safe-area-inset-top, 20px) 24px env(safe-area-inset-bottom, 20px);
+    display: flex;
+    flex-direction: column;
+    background:
+      radial-gradient(ellipse at top, rgba(212, 163, 115, 0.08), transparent 50%),
+      radial-gradient(ellipse at bottom right, rgba(230, 57, 70, 0.06), transparent 50%),
+      var(--bg);
+    z-index: 10;
+  }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 20px 0 30px;
+    border-bottom: 1px solid rgba(244, 241, 235, 0.1);
+  }
+
+  .logo {
+    font-family: 'Fraunces', serif;
+    font-weight: 800;
+    font-size: 32px;
+    letter-spacing: -0.04em;
+    font-style: italic;
+  }
+
+  .logo::after {
+    content: '·';
+    color: var(--hot);
+    margin-left: 4px;
+    font-style: normal;
+  }
+
+  .badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  .intro {
+    margin: 30px 0 20px;
+  }
+
+  .intro h1 {
+    font-size: 38px;
+    line-height: 1;
+    font-weight: 300;
+    letter-spacing: -0.03em;
+  }
+
+  .intro h1 em {
+    color: var(--gold);
+    font-weight: 600;
+  }
+
+  .intro p {
+    margin-top: 14px;
+    color: var(--dim);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    letter-spacing: 0.02em;
+  }
+
+  .field {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    margin: 24px 0;
+    min-height: 0;
+  }
+
+  .field label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  textarea {
+    flex: 1;
+    background: rgba(244, 241, 235, 0.04);
+    border: 1px solid rgba(244, 241, 235, 0.12);
+    border-radius: 2px;
+    padding: 18px;
+    color: var(--ink);
+    font-family: 'Fraunces', serif;
+    font-size: 17px;
+    line-height: 1.5;
+    resize: none;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  textarea:focus {
+    border-color: var(--gold);
+  }
+
+  .controls-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .mini-control {
+    background: rgba(244, 241, 235, 0.04);
+    border: 1px solid rgba(244, 241, 235, 0.12);
+    padding: 12px 14px;
+    border-radius: 2px;
+  }
+
+  .mini-control label {
+    display: block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .mini-control select, .mini-control input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--ink);
+    font-family: 'Fraunces', serif;
+    font-size: 16px;
+    outline: none;
+  }
+
+  .mini-control select option { background: var(--bg); }
+
+  .start-btn {
+    background: var(--ink);
+    color: var(--bg);
+    border: none;
+    padding: 22px;
+    font-family: 'Fraunces', serif;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    border-radius: 2px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: transform 0.15s, background 0.15s;
+  }
+
+  .start-btn:active { transform: scale(0.98); background: var(--gold); }
+
+  .start-btn span:last-child {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+  }
+
+  /* ========== PANTALLA TELEPROMPTER ========== */
+  #stage {
+    position: fixed;
+    inset: 0;
+    display: none;
+    background: #000;
+  }
+
+  #stage.active { display: block; }
+
+  #video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1); /* selfie mode */
+  }
+
+  .vignette {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(180deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.3) 30%, rgba(0,0,0,0.3) 70%, rgba(0,0,0,0.85) 100%);
+    pointer-events: none;
+  }
+
+  .top-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: env(safe-area-inset-top, 20px) 20px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 5;
+  }
+
+  .rec-indicator {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--ink);
+  }
+
+  .rec-dot {
+    width: 8px;
+    height: 8px;
+    background: var(--hot);
+    border-radius: 50%;
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.85); }
+  }
+
+  .timer {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--ink);
+    background: rgba(0,0,0,0.4);
+    padding: 4px 10px;
+    border-radius: 2px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .close-btn {
+    background: rgba(0,0,0,0.4);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: none;
+    color: var(--ink);
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    font-size: 18px;
+    cursor: pointer;
+  }
+
+  .script-container {
+    position: absolute;
+    top: 25%;
+    left: 0;
+    right: 0;
+    bottom: 25%;
+    overflow: hidden;
+    z-index: 3;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, black 20%, black 80%, transparent 100%);
+            mask-image: linear-gradient(180deg, transparent 0%, black 20%, black 80%, transparent 100%);
+  }
+
+  #scriptText {
+    padding: 200px 32px;
+    font-family: 'Fraunces', serif;
+    font-size: 28px;
+    line-height: 1.5;
+    font-weight: 400;
+    text-align: center;
+    color: var(--pending);
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    text-shadow: 0 2px 20px rgba(0,0,0,0.6);
+  }
+
+  .word {
+    display: inline-block;
+    margin: 0 4px;
+    transition: color 0.2s ease, transform 0.2s ease;
+  }
+
+  .word.read { color: var(--read); }
+  .word.current {
+    color: var(--gold);
+    font-weight: 600;
+    transform: scale(1.05);
+  }
+  .word.next { color: var(--next); }
+
+  /* Indicador central */
+  .focus-line {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(212, 163, 115, 0.3), transparent);
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  .focus-line::before, .focus-line::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    width: 7px;
+    height: 7px;
+    background: var(--gold);
+    border-radius: 50%;
+  }
+
+  .focus-line::before { left: 20px; }
+  .focus-line::after { right: 20px; }
+
+  .bottom-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 20px 20px env(safe-area-inset-bottom, 30px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 30px;
+    z-index: 5;
+  }
+
+  .ctrl-btn {
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    border: 1px solid rgba(255,255,255,0.15);
+    color: var(--ink);
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    font-size: 22px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.15s, background 0.15s;
+  }
+
+  .ctrl-btn:active { transform: scale(0.92); }
+
+  .ctrl-btn.primary {
+    width: 76px;
+    height: 76px;
+    background: var(--hot);
+    border: none;
+    font-size: 26px;
+  }
+
+  .ctrl-btn.primary.recording {
+    background: var(--ink);
+    color: var(--hot);
+  }
+
+  .listening-indicator {
+    position: absolute;
+    bottom: 110px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: none;
+    align-items: center;
+    gap: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--gold);
+    z-index: 5;
+    background: rgba(0,0,0,0.5);
+    padding: 6px 12px;
+    border-radius: 2px;
+    backdrop-filter: blur(10px);
+  }
+
+  .listening-indicator.on { display: flex; }
+
+  .wave {
+    display: flex;
+    gap: 2px;
+  }
+
+  .wave span {
+    width: 2px;
+    height: 10px;
+    background: var(--gold);
+    animation: wave 0.8s ease-in-out infinite;
+  }
+
+  .wave span:nth-child(2) { animation-delay: 0.1s; }
+  .wave span:nth-child(3) { animation-delay: 0.2s; }
+  .wave span:nth-child(4) { animation-delay: 0.3s; }
+
+  @keyframes wave {
+    0%, 100% { transform: scaleY(0.4); }
+    50% { transform: scaleY(1); }
+  }
+
+  /* Toast de error */
+  .toast {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(230, 57, 70, 0.95);
+    color: white;
+    padding: 16px 24px;
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    z-index: 100;
+    max-width: 80%;
+    text-align: center;
+    display: none;
+  }
+
+  .toast.show { display: block; }
+</style>
+</head>
+<body>
+
+<!-- ========== SETUP ========== -->
+<section id="setup">
+  <div class="header">
+    <div class="logo">prompt</div>
+    <div class="badge">v0.1 · prototipo</div>
+  </div>
+
+  <div class="intro">
+    <h1>Léelo. <em>Escúchame.</em><br>Avanza solo.</h1>
+    <p>// teleprompter que sigue tu voz<br>// graba video + audio simultáneamente</p>
+  </div>
+
+  <div class="field">
+    <label>Tu guion</label>
+    <textarea id="scriptInput" placeholder="Escribe o pega aquí lo que vas a decir a cámara…">Hola a todos, bienvenidos a este nuevo video. Hoy vamos a hablar de algo que me apasiona profundamente. Llevo varios meses preparando esta idea y por fin estoy listo para compartirla con vosotros. Espero que os guste tanto como a mí me ha gustado prepararlo.</textarea>
+  </div>
+
+  <div class="controls-row">
+    <div class="mini-control">
+      <label>Tamaño texto</label>
+      <select id="fontSize">
+        <option value="22">Pequeño</option>
+        <option value="28" selected>Medio</option>
+        <option value="36">Grande</option>
+        <option value="44">XL</option>
+      </select>
+    </div>
+    <div class="mini-control">
+      <label>Modo</label>
+      <select id="mode">
+        <option value="voice" selected>Seguir mi voz</option>
+        <option value="auto">Velocidad fija</option>
+      </select>
+    </div>
+    <div class="mini-control">
+      <label>Calidad</label>
+      <select id="quality">
+        <option value="720">Ligera 720p</option>
+        <option value="1080" selected>Estándar 1080p</option>
+        <option value="2160">Máxima 4K</option>
+      </select>
+    </div>
+  </div>
+
+  <button class="start-btn" id="startBtn">
+    <span>Empezar a grabar</span>
+    <span>→</span>
+  </button>
+</section>
+
+<!-- ========== STAGE ========== -->
+<section id="stage">
+  <video id="video" autoplay muted playsinline></video>
+  <div class="vignette"></div>
+
+  <div class="top-bar">
+    <div class="rec-indicator">
+      <span class="rec-dot"></span>
+      <span id="recLabel">REC</span>
+    </div>
+    <div class="timer" id="timer">00:00</div>
+    <button class="close-btn" id="closeBtn">×</button>
+  </div>
+
+  <div class="focus-line"></div>
+
+  <div class="script-container">
+    <div id="scriptText"></div>
+  </div>
+
+  <div class="listening-indicator" id="listening">
+    <div class="wave"><span></span><span></span><span></span><span></span></div>
+    <span>ESCUCHANDO</span>
+  </div>
+
+  <div class="bottom-bar">
+    <button class="ctrl-btn" id="restartBtn" title="Reiniciar">↺</button>
+    <button class="ctrl-btn primary" id="recordBtn" title="Grabar">●</button>
+    <button class="ctrl-btn" id="micBtn" title="Voz on/off">🎤</button>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ========================================================
+// TELEPROMPTER INTELIGENTE - LÓGICA
+// ========================================================
+
+const setup = document.getElementById('setup');
+const stage = document.getElementById('stage');
+const video = document.getElementById('video');
+const scriptInput = document.getElementById('scriptInput');
+const scriptText = document.getElementById('scriptText');
+const startBtn = document.getElementById('startBtn');
+const closeBtn = document.getElementById('closeBtn');
+const recordBtn = document.getElementById('recordBtn');
+const micBtn = document.getElementById('micBtn');
+const restartBtn = document.getElementById('restartBtn');
+const timerEl = document.getElementById('timer');
+const recLabel = document.getElementById('recLabel');
+const listening = document.getElementById('listening');
+const fontSizeSel = document.getElementById('fontSize');
+const modeSel = document.getElementById('mode');
+const toast = document.getElementById('toast');
+
+let mediaStream = null;
+let mediaRecorder = null;
+let recordedChunks = [];
+let recognition = null;
+let words = [];          // array de {text, normalized, el}
+let currentIndex = 0;    // índice de la palabra "actual"
+let isRecording = false;
+let isListening = false;
+let timerInterval = null;
+let startTime = 0;
+let autoScrollInterval = null;
+
+// ---------- UTILIDADES ----------
+function normalize(s) {
+  return s.toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '') // sin tildes
+    .replace(/[^a-z0-9ñ]/g, '');
+}
+
+function showToast(msg, ms = 3000) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), ms);
+}
+
+// ---------- RENDERIZADO DEL GUION ----------
+function renderScript(text) {
+  const tokens = text.trim().split(/\s+/);
+  scriptText.innerHTML = '';
+  words = tokens.map((t, i) => {
+    const span = document.createElement('span');
+    span.className = 'word';
+    span.textContent = t;
+    span.dataset.index = i;
+    scriptText.appendChild(span);
+    scriptText.appendChild(document.createTextNode(' '));
+    return { text: t, normalized: normalize(t), el: span };
+  });
+  currentIndex = 0;
+  updateHighlight();
+}
+
+// ---------- HIGHLIGHTING + SCROLL ----------
+function updateHighlight() {
+  words.forEach((w, i) => {
+    w.el.classList.remove('read', 'current', 'next');
+    if (i < currentIndex) w.el.classList.add('read');
+    else if (i === currentIndex) w.el.classList.add('current');
+    else if (i < currentIndex + 8) w.el.classList.add('next');
+  });
+  scrollToCurrent();
+}
+
+function scrollToCurrent() {
+  if (!words[currentIndex]) return;
+  const container = document.querySelector('.script-container');
+  const containerH = container.clientHeight;
+  const targetEl = words[currentIndex].el;
+  const targetTop = targetEl.offsetTop;
+  const offset = -(targetTop - containerH / 2 + targetEl.clientHeight / 2);
+  scriptText.style.transform = `translateY(${offset}px)`;
+}
+
+// ---------- ALGORITMO DE TRACKING POR VOZ ----------
+// Compara el último fragmento reconocido con una ventana del guion
+// alrededor de currentIndex y avanza si encuentra match.
+function processSpeech(transcript) {
+  const heard = transcript.split(/\s+/).map(normalize).filter(Boolean);
+  if (heard.length === 0) return;
+
+  // Toma las últimas N palabras escuchadas
+  const tail = heard.slice(-5);
+  const lastHeard = tail[tail.length - 1];
+
+  // Ventana de búsqueda en el guion: desde currentIndex hasta +15
+  const windowStart = currentIndex;
+  const windowEnd = Math.min(words.length, currentIndex + 15);
+
+  // Busca la última palabra escuchada en la ventana
+  for (let i = windowEnd - 1; i >= windowStart; i--) {
+    if (words[i].normalized === lastHeard && lastHeard.length > 1) {
+      // Verifica que al menos otra palabra del tail también encaje cerca
+      let confidence = 1;
+      for (let t = 0; t < tail.length - 1; t++) {
+        const offset = tail.length - 1 - t;
+        const checkIdx = i - offset;
+        if (checkIdx >= 0 && words[checkIdx] && words[checkIdx].normalized === tail[t]) {
+          confidence++;
+        }
+      }
+      if (confidence >= 1) {
+        currentIndex = Math.min(words.length - 1, i + 1);
+        updateHighlight();
+        return;
+      }
+    }
+  }
+
+  // Fallback: busca match parcial (substring)
+  for (let i = windowEnd - 1; i >= windowStart; i--) {
+    if (words[i].normalized.length > 3 && lastHeard.length > 3 &&
+        (words[i].normalized.includes(lastHeard) || lastHeard.includes(words[i].normalized))) {
+      currentIndex = Math.min(words.length - 1, i + 1);
+      updateHighlight();
+      return;
+    }
+  }
+}
+
+// ---------- RECONOCIMIENTO DE VOZ ----------
+function startSpeechRecognition() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    showToast('Tu navegador no soporta reconocimiento de voz. Usa Safari iOS o Chrome.');
+    return false;
+  }
+
+  recognition = new SR();
+  recognition.lang = 'es-ES';
+  recognition.continuous = true;
+  recognition.interimResults = true;
+
+  recognition.onresult = (event) => {
+    const last = event.results[event.results.length - 1];
+    const transcript = last[0].transcript;
+
+    // Comandos por voz
+    const t = normalize(transcript);
+    if (t.includes('pausa') || t.includes('para')) {
+      stopRecording();
+      return;
+    }
+    if (t.includes('reinicia') || t.includes('volver')) {
+      currentIndex = 0;
+      updateHighlight();
+      return;
+    }
+
+    processSpeech(transcript);
+  };
+
+  recognition.onerror = (e) => {
+    console.warn('Speech error:', e.error);
+    if (e.error === 'no-speech' || e.error === 'aborted') return;
+    if (e.error === 'not-allowed') {
+      showToast('Permiso de micrófono denegado');
+      isListening = false;
+      listening.classList.remove('on');
+    }
+  };
+
+  recognition.onend = () => {
+    // Auto-reinicio mientras esté en modo escucha
+    if (isListening) {
+      try { recognition.start(); } catch(e) {}
+    }
+  };
+
+  try {
+    recognition.start();
+    isListening = true;
+    listening.classList.add('on');
+    return true;
+  } catch (e) {
+    console.error(e);
+    return false;
+  }
+}
+
+function stopSpeechRecognition() {
+  isListening = false;
+  listening.classList.remove('on');
+  if (recognition) {
+    try { recognition.stop(); } catch(e) {}
+    recognition = null;
+  }
+}
+
+// ---------- AUTO-SCROLL FIJO (modo no-voz) ----------
+function startAutoScroll() {
+  stopAutoScroll();
+  autoScrollInterval = setInterval(() => {
+    if (currentIndex < words.length - 1) {
+      currentIndex++;
+      updateHighlight();
+    } else {
+      stopAutoScroll();
+    }
+  }, 600); // ~100 palabras/min
+}
+
+function stopAutoScroll() {
+  if (autoScrollInterval) {
+    clearInterval(autoScrollInterval);
+    autoScrollInterval = null;
+  }
+}
+
+// ---------- CÁMARA Y GRABACIÓN ----------
+async function initCamera() {
+    const quality = parseInt(document.getElementById('quality').value, 10);
+    // Mapeo: cada altura tiene su anchura proporcional 16:9
+    const dimensions = {
+      720:  { w: 1280, h: 720  },
+      1080: { w: 1920, h: 1080 },
+      2160: { w: 3840, h: 2160 }
+    };
+    const target = dimensions[quality] || dimensions[1080];
+
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: 'user',
+        width:  { ideal: target.w },   // pide la calidad seleccionada
+        height: { ideal: target.h },   // si el dispositivo no la soporta, baja al mejor disponible
+        frameRate: { ideal: 30 }
+      },
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true
+      }
+    });
+    video.srcObject = mediaStream;
+
+    // Mostrar al usuario qué resolución real ha negociado el navegador
+    const track = mediaStream.getVideoTracks()[0];
+    const settings = track.getSettings();
+    console.log(`Cámara activa: ${settings.width}x${settings.height} @ ${settings.frameRate}fps`);
+    if (settings.width < target.w) {
+      showToast(`Tu cámara grabará a ${settings.width}×${settings.height} (máximo soportado)`, 4000);
+    }
+    return true;
+  } catch (err) {
+    console.error(err);
+    showToast('No se pudo acceder a la cámara: ' + err.message);
+    return false;
+  }
+}
+
+function startRecording() {
+  if (!mediaStream) return;
+  recordedChunks = [];
+
+  const mime = MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4'
+              : MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9'
+              : 'video/webm';
+
+  try {
+    mediaRecorder = new MediaRecorder(mediaStream, { mimeType: mime });
+  } catch (e) {
+    mediaRecorder = new MediaRecorder(mediaStream);
+  }
+
+  mediaRecorder.ondataavailable = (e) => {
+    if (e.data.size > 0) recordedChunks.push(e.data);
+  };
+
+  mediaRecorder.onstop = () => {
+    const blob = new Blob(recordedChunks, { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `prompt-${Date.now()}.${mime.includes('mp4') ? 'mp4' : 'webm'}`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  mediaRecorder.start(1000);
+  isRecording = true;
+  recordBtn.classList.add('recording');
+  recordBtn.innerHTML = '■';
+  recLabel.textContent = 'REC';
+  startTimer();
+
+  if (modeSel.value === 'voice') {
+    startSpeechRecognition();
+  } else {
+    startAutoScroll();
+  }
+}
+
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.stop();
+  }
+  isRecording = false;
+  recordBtn.classList.remove('recording');
+  recordBtn.innerHTML = '●';
+  recLabel.textContent = 'LISTO';
+  stopTimer();
+  stopSpeechRecognition();
+  stopAutoScroll();
+}
+
+// ---------- TIMER ----------
+function startTimer() {
+  startTime = Date.now();
+  timerInterval = setInterval(() => {
+    const s = Math.floor((Date.now() - startTime) / 1000);
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    timerEl.textContent = `${mm}:${ss}`;
+  }, 500);
+}
+
+function stopTimer() {
+  if (timerInterval) clearInterval(timerInterval);
+}
+
+// ---------- CONTROLES UI ----------
+startBtn.addEventListener('click', async () => {
+  const text = scriptInput.value.trim();
+  if (!text) {
+    showToast('Escribe primero un guion');
+    return;
+  }
+
+  scriptText.style.fontSize = fontSizeSel.value + 'px';
+  renderScript(text);
+
+  const ok = await initCamera();
+  if (!ok) return;
+
+  setup.style.display = 'none';
+  stage.classList.add('active');
+});
+
+closeBtn.addEventListener('click', () => {
+  if (isRecording) stopRecording();
+  if (mediaStream) {
+    mediaStream.getTracks().forEach(t => t.stop());
+    mediaStream = null;
+  }
+  stage.classList.remove('active');
+  setup.style.display = 'flex';
+  timerEl.textContent = '00:00';
+  recLabel.textContent = 'EN ESPERA';
+});
+
+recordBtn.addEventListener('click', () => {
+  if (isRecording) stopRecording();
+  else startRecording();
+});
+
+micBtn.addEventListener('click', () => {
+  if (isListening) stopSpeechRecognition();
+  else startSpeechRecognition();
+});
+
+restartBtn.addEventListener('click', () => {
+  currentIndex = 0;
+  updateHighlight();
+});
+
+// Toque en pantalla = pausa/reanuda scroll
+scriptText.addEventListener('click', (e) => {
+  if (e.target.classList.contains('word')) {
+    currentIndex = parseInt(e.target.dataset.index);
+    updateHighlight();
+  }
+});
+
+// Inicialización inicial
+recLabel.textContent = 'EN ESPERA';
+</script>
+</body>
+</html>
