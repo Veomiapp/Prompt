@@ -194,6 +194,23 @@
 
   .start-btn:active { transform: scale(0.98); background: var(--gold); }
 
+  .tip {
+    background: rgba(212, 163, 115, 0.08);
+    border: 1px solid rgba(212, 163, 115, 0.2);
+    border-radius: 2px;
+    padding: 12px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--ink);
+    margin-bottom: 14px;
+  }
+
+  .tip strong {
+    color: var(--gold);
+    font-weight: 600;
+  }
+
   .start-btn span:last-child {
     font-family: 'JetBrains Mono', monospace;
     font-size: 11px;
@@ -288,14 +305,14 @@
 
   .script-container {
     position: absolute;
-    top: 25%;
+    top: 8%;     /* Muy cerca del top, donde está la lente del iPhone */
     left: 0;
     right: 0;
-    bottom: 25%;
+    bottom: 35%; /* Más espacio abajo para que no compita con los controles */
     overflow: hidden;
     z-index: 3;
-    -webkit-mask-image: linear-gradient(180deg, transparent 0%, black 20%, black 80%, transparent 100%);
-            mask-image: linear-gradient(180deg, transparent 0%, black 20%, black 80%, transparent 100%);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, black 25%, black 75%, transparent 100%);
+            mask-image: linear-gradient(180deg, transparent 0%, black 25%, black 75%, transparent 100%);
   }
 
   #scriptText {
@@ -324,14 +341,14 @@
   }
   .word.next { color: var(--next); }
 
-  /* Indicador central */
+  /* Indicador alineado con la lente del iPhone */
   .focus-line {
     position: absolute;
-    top: 50%;
+    top: 22%;    /* alineado con donde está la palabra actual */
     left: 0;
     right: 0;
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(212, 163, 115, 0.3), transparent);
+    background: linear-gradient(90deg, transparent, rgba(212, 163, 115, 0.4), transparent);
     z-index: 4;
     pointer-events: none;
   }
@@ -503,6 +520,10 @@
     </div>
   </div>
 
+  <div class="tip">
+    💡 Comandos por voz: di <strong>"prompt pausa"</strong> para parar · <strong>"prompt reinicia"</strong> para volver al inicio
+  </div>
+
   <button class="start-btn" id="startBtn">
     <span>Empezar a grabar</span>
     <span>→</span>
@@ -624,7 +645,10 @@ function scrollToCurrent() {
   const containerH = container.clientHeight;
   const targetEl = words[currentIndex].el;
   const targetTop = targetEl.offsetTop;
-  const offset = -(targetTop - containerH / 2 + targetEl.clientHeight / 2);
+  // La palabra actual queda en el TERCIO SUPERIOR del container (cerca de la lente),
+  // no en el centro. Así el usuario mira hacia arriba al leer.
+  const focusY = containerH * 0.30;
+  const offset = -(targetTop - focusY + targetEl.clientHeight / 2);
   scriptText.style.transform = `translateY(${offset}px)`;
 }
 
@@ -692,14 +716,20 @@ function startSpeechRecognition() {
     const transcript = last[0].transcript;
 
     // Comandos por voz
+    // ARREGLO: comandos requieren wake-word "prompt" + comando, para no
+    // dispararse con palabras del guion. Ej: "prompt pausa", "prompt reinicia"
     const t = normalize(transcript);
-    if (t.includes('pausa') || t.includes('para')) {
+    const lastFragment = t.slice(-30); // solo mira los últimos caracteres
+
+    if (lastFragment.includes('promptpausa') || lastFragment.includes('promptpara') || lastFragment.includes('promptstop')) {
       stopRecording();
+      showToast('Comando: pausar', 1500);
       return;
     }
-    if (t.includes('reinicia') || t.includes('volver')) {
+    if (lastFragment.includes('promptreinicia') || lastFragment.includes('promptvolver') || lastFragment.includes('promptinicio')) {
       currentIndex = 0;
       updateHighlight();
+      showToast('Comando: reiniciar', 1500);
       return;
     }
 
